@@ -1,0 +1,14 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body { @apply bg-cream text-ink font-sans antialiased; }
+  :focus-visible { @apply outline-2 outline-offset-2 outline-forest; }
+}
+@layer components {
+  .card { @apply rounded-xl border border-ink/10 bg-white shadow-sm; }
+  .card-pad { @apply p-5; }
+  .label { @apply text-sm text-ink/60; }
+  .btn { @apply inline-flex items-center gap-2 rounded-lg border border-ink/15 bg-white px-3 py-2 text-sm font-medium hover:bg-sage-light; }
+}
