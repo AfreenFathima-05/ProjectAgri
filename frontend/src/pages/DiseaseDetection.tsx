@@ -1,10 +1,13 @@
 import { useState } from 'react'
-import { AlertTriangle, CheckCircle2, ImagePlus, Loader2, ScanSearch, Upload } from 'lucide-react'
-import earlyBlightImg from '../assets/leaf-early-blight.svg'
-import healthyLeafImg from '../assets/leaf-healthy.svg'
-import mildewLeafImg from '../assets/leaf-powdery-mildew.svg'
+import { AlertTriangle, CheckCircle2, ImagePlus, Loader2, ScanSearch, Trash2, Upload } from 'lucide-react'
+import earlyBlightImg from '../assets/disease-leaf-blight.jpg'
+import healthyLeafImg from '../assets/disease-leaf-healthy.jpg'
+import tomatoCanopyImg from '../assets/crop-tomato-leaves.jpg'
 import { initialDiseaseScans } from '../data/mockData'
+import { deleteDiseaseScanApi, getDiseaseHistoryApi, scanDiseaseImageApi } from '../services/api'
+import { useAsync } from '../hooks/useAsync'
 import { useAppContext } from '../context/AppContext'
+import { useT } from '../utils/i18n'
 import type { DiseaseScan } from '../types'
 import PageHeader from '../components/ui/PageHeader'
 import DemoNote from '../components/ui/DemoNote'
@@ -29,7 +32,6 @@ const samplePresets = [
       recommendations: [
         'Remove lower heavily spotted leaves to slow spore spread.',
         'Keep drip irrigation strictly at root level to avoid wet foliage.',
-        'Consult an agricultural extension officer before spray treatment.',
       ],
     },
   },
@@ -43,67 +45,115 @@ const samplePresets = [
       confidence: 96,
       severity: 'Low' as const,
       status: 'good' as const,
-      symptoms: ['Uniform deep-green leaf surface.', 'No fungal lesions or necrotic edges detected.'],
+      symptoms: ['Uniform deep-green leaf surface.', 'No fungal lesions detected.'],
       recommendations: ['Continue balanced drip scheduling and weekly field scouting.'],
     },
   },
   {
-    id: 'preset-mildew',
-    label: 'Chilli Leaf · Powdery Mildew Sample',
-    url: mildewLeafImg,
+    id: 'preset-canopy',
+    label: 'Tomato Canopy · Mild Moisture Check',
+    url: tomatoCanopyImg,
     result: {
-      cropName: 'Chilli Pepper (Demo Sample)',
-      disease: 'Powdery Mildew (Leveillula taurica — Simulated)',
-      confidence: 87,
-      severity: 'Moderate' as const,
-      status: 'warning' as const,
-      symptoms: ['Pale powdery fungal patches across upper leaf surface.', 'Slight upward curling along leaf margins.'],
-      recommendations: [
-        'Improve canopy spacing and morning airflow.',
-        'Monitor Zone B2 microclimate humidity levels.',
-      ],
+      cropName: 'Tomato Canopy (Demo Sample)',
+      disease: 'Healthy Fruiting Canopy — Minor Moisture Watch (Simulated)',
+      confidence: 88,
+      severity: 'Low' as const,
+      status: 'info' as const,
+      symptoms: ['Dense green foliage with developing fruit clusters.'],
+      recommendations: ['Maintain early morning drip timing to avoid midday heat curl.'],
     },
   },
 ]
 
 export default function DiseaseDetection() {
-  const { pushToast } = useAppContext()
+  const { pushToast, isBackendSession } = useAppContext()
+  const t = useT()
   const [previewUrl, setPreviewUrl] = useState<string>(earlyBlightImg)
-  const [fileName, setFileName] = useState<string>('tomato-early-blight-sample.svg')
+  const [selectedFile, setSelectedFile] = useState<File | null>(null)
+  const [fileName, setFileName] = useState<string>('disease-leaf-blight.jpg')
+  const [cropName, setCropName] = useState('Tomato')
   const [selectedPresetId, setSelectedPresetId] = useState<string>('preset-blight')
   const [analyzing, setAnalyzing] = useState(false)
   const [progress, setProgress] = useState(0)
-  const [history, setHistory] = useState<DiseaseScan[]>(initialDiseaseScans)
-  const [activeResult, setActiveResult] = useState<DiseaseScan>(initialDiseaseScans[0])
+  const [guestHistory, setGuestHistory] = useState<DiseaseScan[]>(initialDiseaseScans)
+  const [activeResult, setActiveResult] = useState<(DiseaseScan & { modelConfigured?: boolean }) | null>(null)
+
+  const { data: backendHistory, reload } = useAsync(async () => {
+    if (!isBackendSession) return [] as DiseaseScan[]
+    const res = await getDiseaseHistoryApi()
+    return res.data.map((s) => ({
+      id: s._id,
+      timestamp: new Date(s.scannedAt).toLocaleString(),
+      imageName: s.imageName,
+      imageUrl: s.imageUrl,
+      cropName: s.cropName,
+      disease: s.disease,
+      confidence: s.confidence ?? 0,
+      severity: s.severity === 'Unknown' ? 'Low' : s.severity,
+      status: s.status,
+      symptoms: s.symptoms,
+      recommendations: s.recommendations,
+    }))
+  }, [isBackendSession])
+
+  const history = isBackendSession ? (backendHistory ?? []) : guestHistory
+  const displayedResult = activeResult ?? history[0] ?? initialDiseaseScans[0]
 
   const handleFile = (file: File) => {
+    setSelectedFile(file)
+    setFileName(file.name)
+    setSelectedPresetId('custom')
     const reader = new FileReader()
     reader.onload = () => {
       if (typeof reader.result === 'string') {
         setPreviewUrl(reader.result)
-        setFileName(file.name)
-        setSelectedPresetId('custom')
         pushToast(`Loaded image: ${file.name}`, 'info')
       }
     }
     reader.readAsDataURL(file)
   }
 
-  const runAnalysis = () => {
+  const runAnalysis = async () => {
     setAnalyzing(true)
-    setProgress(15)
-    const timer = setInterval(() => {
-      setProgress((p) => {
-        if (p >= 95) {
-          clearInterval(timer)
-          return 95
-        }
-        return p + 25
-      })
-    }, 180)
+    setProgress(25)
 
+    // Real backend multipart upload when signed in & user chose an uploaded file
+    if (isBackendSession && selectedFile) {
+      try {
+        const fd = new FormData()
+        fd.append('image', selectedFile)
+        fd.append('cropName', cropName || 'Tomato')
+        setProgress(65)
+        const res = await scanDiseaseImageApi(fd)
+        setProgress(100)
+        const s = res.data
+        const mapped: DiseaseScan & { modelConfigured?: boolean } = {
+          id: s._id,
+          timestamp: new Date(s.scannedAt).toLocaleString(),
+          imageName: s.imageName,
+          imageUrl: previewUrl,
+          cropName: s.cropName,
+          disease: s.disease,
+          confidence: s.confidence ?? 0,
+          severity: s.severity === 'Unknown' ? 'Low' : s.severity,
+          status: s.status,
+          symptoms: s.symptoms,
+          recommendations: s.recommendations,
+          modelConfigured: s.modelConfigured,
+        }
+        setActiveResult(mapped)
+        pushToast(res.message, s.modelConfigured ? 'success' : 'info')
+        reload()
+      } catch (err) {
+        pushToast(err instanceof Error ? err.message : 'Upload failed', 'warning')
+      } finally {
+        setAnalyzing(false)
+      }
+      return
+    }
+
+    // Frontend specimen demo fallback (sample presets or guest mode)
     setTimeout(() => {
-      clearInterval(timer)
       setProgress(100)
       setAnalyzing(false)
       const matched = samplePresets.find((s) => s.id === selectedPresetId)
@@ -116,29 +166,42 @@ export default function DiseaseDetection() {
         ...base,
       }
       setActiveResult(newScan)
-      setHistory((prev) => [newScan, ...prev])
-      pushToast('Simulated leaf analysis complete')
-    }, 900)
+      if (!isBackendSession) setGuestHistory((prev) => [newScan, ...prev])
+      pushToast('Simulated leaf specimen screening complete', 'info')
+    }, 600)
+  }
+
+  const handleDeleteScan = async (id: string) => {
+    if (!isBackendSession) return
+    try {
+      await deleteDiseaseScanApi(id)
+      pushToast('Scan record deleted from MongoDB', 'info')
+      if (activeResult?.id === id) setActiveResult(null)
+      reload()
+    } catch (err) {
+      pushToast(err instanceof Error ? err.message : 'Failed to delete scan', 'warning')
+    }
   }
 
   return (
     <>
-      <PageHeader
-        title="AI Disease Detection (Demo)"
-        description="Upload a leaf photo or choose a sample specimen to preview a simulated plant health screening workflow."
-      />
+      <PageHeader title={t.pages.diseaseTitle} description={t.pages.diseaseDesc} />
 
       <div className="mb-5">
         <DemoNote>
-          <strong>Frontend Simulation Only:</strong> No real computer-vision model or clinical diagnosis is connected. Always verify plant diseases with an agronomist.
+          {isBackendSession
+            ? 'Uploading a JPG/PNG/WEBP file sends it to POST /api/disease/scan and stores it in MongoDB. Until an external Python model (DISEASE_AI_SERVICE_URL) is configured, the backend honestly returns modelConfigured=false.'
+            : 'Frontend Simulation Only: Sign in and upload a real JPG/PNG/WEBP image to store scans via the backend API.'}
         </DemoNote>
       </div>
 
       <div className="grid gap-5 lg:grid-cols-12">
-        {/* Upload & Preview Column */}
         <section className="card card-pad lg:col-span-6">
           <h2 className="font-display text-lg font-bold">Upload or select leaf sample</h2>
-          <p className="mt-1 text-xs text-ink/60">Drag and drop an image file or select a built-in demo specimen.</p>
+          <div className="mt-3">
+            <label className="mb-1 block text-xs font-semibold text-ink/70" htmlFor="scan-crop">Crop Name</label>
+            <input id="scan-crop" value={cropName} onChange={(e) => setCropName(e.target.value)} className="input-field py-2 text-xs" />
+          </div>
 
           <label
             onDragOver={(e) => e.preventDefault()}
@@ -147,29 +210,21 @@ export default function DiseaseDetection() {
               const file = e.dataTransfer.files?.[0]
               if (file) handleFile(file)
             }}
-            className="mt-4 flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-forest/25 bg-ivory p-6 text-center transition hover:border-forest/50 hover:bg-sage-light/60"
+            className="mt-3 flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-forest/25 bg-ivory p-6 text-center transition hover:border-forest/50 hover:bg-sage-light/60"
           >
             <Upload size={24} className="text-forest" />
             <span className="mt-2 text-sm font-semibold text-ink">Drag & drop leaf image, or click to browse</span>
-            <span className="mt-1 text-xs text-ink/55">Supports JPG, PNG, SVG (stays locally in your browser)</span>
-            <input
-              type="file"
-              accept="image/*"
-              className="hidden"
-              onChange={(e) => {
-                const file = e.target.files?.[0]
-                if (file) handleFile(file)
-              }}
-            />
+            <span className="mt-1 text-xs text-ink/55">Supports JPG, PNG, WEBP (max 5 MB)</span>
+            <input type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={(e) => { const file = e.target.files?.[0]; if (file) handleFile(file) }} />
           </label>
 
-          {/* Preset Specimen Selector */}
           <div className="mt-4 flex flex-wrap gap-2">
             {samplePresets.map((p) => (
               <button
                 key={p.id}
                 type="button"
                 onClick={() => {
+                  setSelectedFile(null)
                   setPreviewUrl(p.url)
                   setFileName(p.label)
                   setSelectedPresetId(p.id)
@@ -184,51 +239,51 @@ export default function DiseaseDetection() {
             ))}
           </div>
 
-          {/* Image Preview */}
           <div className="mt-4 overflow-hidden rounded-2xl border border-ink/10 bg-ivory">
-            <img src={previewUrl} alt={fileName} className="h-56 w-full object-contain p-2" />
+            <img src={previewUrl} alt={fileName} className="h-60 w-full object-cover" />
             <div className="flex items-center justify-between border-t border-ink/10 bg-white px-4 py-2.5 text-xs">
               <span className="truncate font-medium text-ink/75">{fileName}</span>
               <button type="button" onClick={runAnalysis} disabled={analyzing} className="btn-primary py-1.5 text-xs disabled:opacity-60">
-                {analyzing ? <><Loader2 size={14} className="animate-spin" /> Analyzing…</> : <><ScanSearch size={14} /> Analyze Image (Demo)</>}
+                {analyzing ? <><Loader2 size={14} className="animate-spin" /> Analyzing…</> : <><ScanSearch size={14} /> {isBackendSession && selectedFile ? 'Upload & Scan (API)' : 'Analyze Sample (Demo)'}</>}
               </button>
             </div>
           </div>
 
           {analyzing && (
             <div className="mt-4">
-              <div className="mb-1 flex justify-between text-xs text-ink/60">
-                <span>Simulating feature extraction…</span>
-                <span>{progress}%</span>
-              </div>
-              <Meter value={progress} status="info" label="Analysis progress" />
+              <Meter value={progress} status="info" label="Upload & scan progress" />
             </div>
           )}
         </section>
 
-        {/* Simulated Diagnosis Result Card */}
         <section className="card card-pad lg:col-span-6">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="font-display text-lg font-bold">Simulated Diagnosis Result</h2>
-            <StatusBadge status={activeResult.status}>Demo Result · {activeResult.severity} Severity</StatusBadge>
+            <h2 className="font-display text-lg font-bold">Diagnosis Result</h2>
+            <StatusBadge status={displayedResult.status}>
+              {displayedResult.confidence > 0 ? `Demo · ${displayedResult.severity}` : 'External Model Not Connected'}
+            </StatusBadge>
           </div>
 
           <div className="mt-4 rounded-2xl bg-ivory p-4">
-            <p className="text-xs font-medium text-ink/55">{activeResult.cropName}</p>
-            <p className="mt-1 font-display text-xl font-bold text-ink">{activeResult.disease}</p>
-            <div className="mt-3">
-              <div className="mb-1 flex justify-between text-xs">
-                <span className="text-ink/60">Simulated confidence score</span>
-                <span className="font-bold text-forest">{activeResult.confidence}%</span>
+            <p className="text-xs font-medium text-ink/55">{displayedResult.cropName}</p>
+            <p className="mt-1 font-display text-xl font-bold text-ink">{displayedResult.disease}</p>
+            {displayedResult.confidence > 0 ? (
+              <div className="mt-3">
+                <div className="mb-1 flex justify-between text-xs">
+                  <span className="text-ink/60">Simulated confidence score</span>
+                  <span className="font-bold text-forest">{displayedResult.confidence}%</span>
+                </div>
+                <Meter value={displayedResult.confidence} status={displayedResult.status} label="Confidence score" />
               </div>
-              <Meter value={activeResult.confidence} status={activeResult.status} label="Confidence score" />
-            </div>
+            ) : (
+              <p className="mt-2 text-xs text-ink/65">Confidence score: N/A (external Python AI model not configured).</p>
+            )}
           </div>
 
           <div className="mt-5">
-            <h3 className="text-sm font-bold text-ink">Visible Symptoms (Illustrative)</h3>
+            <h3 className="text-sm font-bold text-ink">Notes & Visible Symptoms</h3>
             <ul className="mt-2 space-y-2">
-              {activeResult.symptoms.map((sym) => (
+              {displayedResult.symptoms.map((sym) => (
                 <li key={sym} className="flex items-start gap-2 text-sm text-ink/75">
                   <AlertTriangle size={15} className="mt-0.5 shrink-0 text-amberish" />
                   {sym}
@@ -240,7 +295,7 @@ export default function DiseaseDetection() {
           <div className="mt-5">
             <h3 className="text-sm font-bold text-ink">Recommended Care Actions</h3>
             <ul className="mt-2 space-y-2">
-              {activeResult.recommendations.map((rec) => (
+              {displayedResult.recommendations.map((rec) => (
                 <li key={rec} className="flex items-start gap-2 text-sm text-ink/75">
                   <CheckCircle2 size={15} className="mt-0.5 shrink-0 text-forest" />
                   {rec}
@@ -251,23 +306,30 @@ export default function DiseaseDetection() {
         </section>
       </div>
 
-      {/* Previous Analysis History */}
       <section className="card card-pad mt-5">
-        <h2 className="font-display text-lg font-bold">Previous Demo Analyses</h2>
-        <div className="mt-3 divide-y divide-ink/10">
-          {history.map((item) => (
-            <div key={item.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm">
-              <div>
-                <p className="font-semibold text-ink">{item.disease}</p>
-                <p className="text-xs text-ink/55">{item.cropName} · {item.imageName} · {item.timestamp}</p>
+        <h2 className="font-display text-lg font-bold">{isBackendSession ? 'MongoDB Scan History' : 'Demo Scan History'}</h2>
+        {history.length === 0 ? (
+          <p className="mt-3 text-xs text-ink/60">No uploaded scans stored yet. Upload a JPG/PNG/WEBP leaf photo above.</p>
+        ) : (
+          <div className="mt-3 divide-y divide-ink/10">
+            {history.map((item) => (
+              <div key={item.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm">
+                <div>
+                  <p className="font-semibold text-ink">{item.disease}</p>
+                  <p className="text-xs text-ink/55">{item.cropName} · {item.imageName} · {item.timestamp}</p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button type="button" onClick={() => setActiveResult(item)} className="btn py-1 text-xs">Inspect</button>
+                  {isBackendSession && (
+                    <button type="button" onClick={() => handleDeleteScan(item.id)} className="btn py-1 text-xs text-clay" aria-label="Delete scan">
+                      <Trash2 size={13} />
+                    </button>
+                  )}
+                </div>
               </div>
-              <div className="flex items-center gap-3">
-                <span className="text-xs font-semibold text-ink/70">{item.confidence}% confidence</span>
-                <button type="button" onClick={() => setActiveResult(item)} className="btn py-1 text-xs">Inspect</button>
-              </div>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        )}
       </section>
     </>
   )

@@ -32,9 +32,16 @@ const changePasswordValidator = [
   body('newPassword').isLength({ min: 6 }).withMessage('newPassword must be at least 6 characters'),
 ];
 
+const googleAuthValidator = [
+  body('idToken').optional().isString(),
+  body('email').optional().isEmail().withMessage('Valid email is required').normalizeEmail(),
+  body('farmerName').optional().trim().isLength({ max: 80 }),
+];
+
 module.exports = {
   registerValidator,
   loginValidator,
   updateProfileValidator,
   changePasswordValidator,
+  googleAuthValidator,
 };

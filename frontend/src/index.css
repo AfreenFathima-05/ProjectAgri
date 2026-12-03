@@ -4,7 +4,7 @@
 
 @layer base {
   html { scroll-behavior: smooth; }
-  body { @apply bg-ivory text-ink font-sans antialiased selection:bg-lime/50 selection:text-forest; }
+  body { @apply bg-white text-ink font-sans antialiased selection:bg-lime/45 selection:text-forest-dark; }
   h1, h2, h3 { @apply font-display tracking-tight; }
   :focus-visible { @apply outline-2 outline-offset-2 outline-forest; }
 }

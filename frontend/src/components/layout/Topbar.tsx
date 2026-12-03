@@ -1,25 +1,32 @@
 import { useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { Bell, ChevronRight, Globe, Menu, Search, User } from 'lucide-react'
+import { Bell, ChevronRight, Globe, LogIn, LogOut, Menu, Search, Settings as SettingsIcon, User } from 'lucide-react'
 import { useAppContext } from '../../context/AppContext'
+import { useT } from '../../utils/i18n'
 import type { LanguageCode } from '../../types'
 import { navItems } from './navItems'
 
 export default function Topbar({ onOpenMobile }: { onOpenMobile: () => void }) {
   const { pathname } = useLocation()
   const navigate = useNavigate()
-  const { settings, setLanguage, unreadCount, notifications, markAllRead } = useAppContext()
+  const { settings, setLanguage, unreadCount, notifications, markAllRead, authUser, isAuthenticated, logout } = useAppContext()
+  const t = useT()
   const [query, setQuery] = useState('')
   const [searchFocused, setSearchFocused] = useState(false)
   const [notifOpen, setNotifOpen] = useState(false)
+  const [userMenuOpen, setUserMenuOpen] = useState(false)
 
   const current = navItems.find((n) => n.path === pathname) ?? navItems[0]
+  const currentTitle = t.navItems[current.path as keyof typeof t.navItems] ?? current.label
   const matches = query.trim()
-    ? navItems.filter((n) => n.label.toLowerCase().includes(query.toLowerCase()))
+    ? navItems.filter((n) => {
+        const local = t.navItems[n.path as keyof typeof t.navItems] ?? n.label
+        return n.label.toLowerCase().includes(query.toLowerCase()) || local.toLowerCase().includes(query.toLowerCase())
+      })
     : []
 
   return (
-    <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-3 border-b border-ink/10 bg-ivory/95 px-4 backdrop-blur sm:px-6">
+    <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-3 border-b border-ink/10 bg-white/95 px-4 backdrop-blur sm:px-6">
       <div className="flex min-w-0 items-center gap-3">
         <button onClick={onOpenMobile} className="rounded-xl p-2 hover:bg-sage/25 lg:hidden" aria-label="Open menu">
           <Menu size={20} />
@@ -30,11 +37,11 @@ export default function Topbar({ onOpenMobile }: { onOpenMobile: () => void }) {
             {current.path !== '/dashboard' && (
               <>
                 <ChevronRight size={12} />
-                <span className="truncate">{current.label}</span>
+                <span className="truncate">{currentTitle}</span>
               </>
             )}
           </nav>
-          <p className="truncate font-display text-base font-bold text-ink">{current.label}</p>
+          <p className="truncate font-display text-base font-bold text-ink">{currentTitle}</p>
         </div>
       </div>
 
@@ -47,7 +54,7 @@ export default function Topbar({ onOpenMobile }: { onOpenMobile: () => void }) {
           onChange={(e) => setQuery(e.target.value)}
           onFocus={() => setSearchFocused(true)}
           onBlur={() => setTimeout(() => setSearchFocused(false), 150)}
-          placeholder="Search modules (soil, 3D, irrigation…)"
+          placeholder={t.common.searchPlaceholder}
           className="w-full rounded-xl border border-ink/15 bg-white py-1.5 pl-9 pr-3 text-xs text-ink placeholder:text-ink/40 focus:border-forest focus:outline-none"
         />
         {searchFocused && matches.length > 0 && (
@@ -63,8 +70,8 @@ export default function Topbar({ onOpenMobile }: { onOpenMobile: () => void }) {
                 className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-xs font-medium text-ink hover:bg-sage-light"
               >
                 <m.icon size={14} className="text-forest" />
-                <span>{m.label}</span>
-                <span className="ml-auto text-[10px] text-ink/45">{m.group}</span>
+                <span>{t.navItems[m.path as keyof typeof t.navItems] ?? m.label}</span>
+                <span className="ml-auto text-[10px] text-ink/45">{t.navGroups[m.group]}</span>
               </button>
             ))}
           </div>
@@ -73,7 +80,7 @@ export default function Topbar({ onOpenMobile }: { onOpenMobile: () => void }) {
 
       <div className="flex items-center gap-2 sm:gap-2.5">
         <span className="hidden items-center gap-1.5 rounded-full bg-lime/45 px-3 py-1 text-[11px] font-semibold text-forest xl:inline-flex">
-          <span className="h-1.5 w-1.5 rounded-full bg-forest" /> Simulated Demo Mode
+          <span className="h-1.5 w-1.5 rounded-full bg-forest" /> {t.common.demoMode}
         </span>
 
         {/* Language selector */}
@@ -109,9 +116,9 @@ export default function Topbar({ onOpenMobile }: { onOpenMobile: () => void }) {
           {notifOpen && (
             <div className="absolute right-0 top-11 z-30 w-80 rounded-2xl border border-ink/10 bg-white p-3 shadow-elevated">
               <div className="mb-2 flex items-center justify-between">
-                <span className="text-xs font-bold text-ink">Recent Alerts (Demo)</span>
+                <span className="text-xs font-bold text-ink">{t.common.recentAlerts}</span>
                 <button type="button" onClick={markAllRead} className="text-[11px] font-medium text-forest hover:underline">
-                  Mark all read
+                  {t.common.markAllRead}
                 </button>
               </div>
               <div className="max-h-60 space-y-2 overflow-y-auto">
@@ -128,22 +135,76 @@ export default function Topbar({ onOpenMobile }: { onOpenMobile: () => void }) {
                 onClick={() => setNotifOpen(false)}
                 className="mt-2 block rounded-lg bg-forest py-1.5 text-center text-xs font-semibold text-white hover:bg-pine"
               >
-                View all notifications
+                {t.common.viewAllNotifications}
               </Link>
             </div>
           )}
         </div>
 
-        <Link
-          to="/dashboard/settings"
-          className="flex items-center gap-2 rounded-xl border border-ink/15 bg-white py-1 pl-1.5 pr-2.5 text-xs font-medium hover:bg-sage-light"
-          title={settings.farmerName}
-        >
-          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-forest text-white">
-            <User size={14} />
-          </span>
-          <span className="hidden max-w-[90px] truncate sm:inline">{settings.farmerName.split(' ')[0]}</span>
-        </Link>
+        <div className="relative">
+          <button
+            type="button"
+            onClick={() => {
+              setUserMenuOpen((v) => !v)
+              setNotifOpen(false)
+            }}
+            className="flex items-center gap-2 rounded-xl border border-ink/15 bg-white py-1 pl-1.5 pr-2.5 text-xs font-medium hover:bg-sage-light"
+            title={authUser?.email || settings.farmerName}
+          >
+            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-forest text-white">
+              <User size={14} />
+            </span>
+            <span className="hidden max-w-[95px] truncate sm:inline">
+              {(authUser?.farmerName || settings.farmerName).split(' ')[0]}
+            </span>
+          </button>
+
+          {userMenuOpen && (
+            <div className="absolute right-0 top-11 z-30 w-64 rounded-2xl border border-ink/10 bg-white p-3 shadow-elevated">
+              <div className="border-b border-ink/10 pb-2.5">
+                <p className="truncate text-xs font-bold text-ink">{authUser?.farmerName || settings.farmerName}</p>
+                <p className="truncate text-[11px] text-ink/55">{authUser?.email || settings.email}</p>
+                <span className="mt-1.5 inline-block rounded-full bg-sage-light px-2 py-0.5 text-[10px] font-semibold text-forest">
+                  {isAuthenticated
+                    ? authUser?.authProvider === 'google'
+                      ? t.common.googleAccount
+                      : t.common.registeredAccount
+                    : t.common.guestDemo}
+                </span>
+              </div>
+              <div className="mt-2 space-y-1">
+                <Link
+                  to="/dashboard/settings"
+                  onClick={() => setUserMenuOpen(false)}
+                  className="flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-ink hover:bg-sage-light"
+                >
+                  <SettingsIcon size={14} className="text-forest" /> {t.common.profileSettings}
+                </Link>
+                {isAuthenticated ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      logout()
+                      setUserMenuOpen(false)
+                      navigate('/login')
+                    }}
+                    className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-clay hover:bg-clay/10"
+                  >
+                    <LogOut size={14} /> {t.common.signOut}
+                  </button>
+                ) : (
+                  <Link
+                    to="/login"
+                    onClick={() => setUserMenuOpen(false)}
+                    className="flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-semibold text-forest hover:bg-sage-light"
+                  >
+                    <LogIn size={14} /> {t.common.signInGoogle}
+                  </Link>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
       </div>
     </header>
   )

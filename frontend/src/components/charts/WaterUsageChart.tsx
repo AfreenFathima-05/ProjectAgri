@@ -16,13 +16,13 @@ export default function WaterUsageChart({ title, subtitle, data, showBaseline = 
     <ChartCard className={className} title={title} subtitle={subtitle}>
       <ResponsiveContainer>
         <BarChart data={data}>
-          <CartesianGrid stroke="#1C24201A" vertical={false} />
+          <CartesianGrid stroke="#13221914" vertical={false} />
           <XAxis dataKey="day" tickLine={false} axisLine={false} fontSize={12} />
           <YAxis tickLine={false} axisLine={false} fontSize={12} width={40} />
           <Tooltip />
           {showBaseline && <Legend />}
-          {showBaseline && <Bar dataKey="baseline" name="Baseline (L)" fill="#DCE5D8" radius={[4, 4, 0, 0]} />}
-          <Bar dataKey="used" name="Used (L)" fill="#1F5A38" radius={[4, 4, 0, 0]} />
+          {showBaseline && <Bar dataKey="baseline" name="Baseline (L)" fill="#CFE5D5" radius={[4, 4, 0, 0]} />}
+          <Bar dataKey="used" name="Used (L)" fill="#1B6B3A" radius={[4, 4, 0, 0]} />
         </BarChart>
       </ResponsiveContainer>
     </ChartCard>

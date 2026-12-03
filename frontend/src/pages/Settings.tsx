@@ -1,38 +1,107 @@
-import { useState } from 'react'
-import { RotateCcw, Save } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { KeyRound, LogIn, LogOut, RotateCcw, Save } from 'lucide-react'
+import heroSmartFarmImg from '../assets/hero-smart-farm.jpg'
 import PageHeader from '../components/ui/PageHeader'
 import DemoNote from '../components/ui/DemoNote'
+import StatusBadge from '../components/ui/StatusBadge'
 import EdgeAiCard from '../components/dashboard/EdgeAiCard'
-import { API_BASE_URL, getEdgeNodeStatus } from '../services/api'
+import PageVisualBanner from '../components/visuals/PageVisualBanner'
+import { API_BASE_URL, changePasswordApi, getEdgeNodeStatus } from '../services/api'
 import { defaultSettings } from '../data/mockData'
 import { useAsync } from '../hooks/useAsync'
 import { useAppContext } from '../context/AppContext'
+import { useT } from '../utils/i18n'
 import type { LanguageCode } from '../types'
 
 export default function Settings() {
-  const { settings, updateSettings, pushToast } = useAppContext()
+  const { settings, updateSettings, pushToast, authUser, isAuthenticated, isBackendSession, logout } = useAppContext()
+  const t = useT()
   const { data: edgeNode } = useAsync(getEdgeNodeStatus)
   const [form, setForm] = useState(settings)
+  const [currentPassword, setCurrentPassword] = useState('')
+  const [newPassword, setNewPassword] = useState('')
 
-  const handleSave = (e: React.FormEvent) => {
+  useEffect(() => {
+    setForm(settings)
+  }, [settings])
+
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault()
-    updateSettings(form)
-    pushToast('Preferences saved to localStorage')
+    try {
+      await updateSettings(form, true)
+      pushToast(isBackendSession ? 'Preferences saved to MongoDB & localStorage' : 'Preferences saved to localStorage')
+    } catch (err) {
+      pushToast(err instanceof Error ? err.message : 'Failed to save preferences', 'warning')
+    }
   }
 
-  const handleReset = () => {
+  const handlePasswordChange = async (e: React.FormEvent) => {
+    e.preventDefault()
+    try {
+      await changePasswordApi({ currentPassword, newPassword })
+      setCurrentPassword('')
+      setNewPassword('')
+      pushToast('Password updated successfully')
+    } catch (err) {
+      pushToast(err instanceof Error ? err.message : 'Password change failed', 'warning')
+    }
+  }
+
+  const handleReset = async () => {
     setForm(defaultSettings)
-    updateSettings(defaultSettings)
-    pushToast('Reset preferences to demo defaults', 'info')
+    await updateSettings(defaultSettings, true)
+    pushToast('Reset preferences to defaults', 'info')
   }
 
   return (
     <>
-      <PageHeader
-        title="Settings"
-        description="Configure farmer profile, farm metadata, language, notifications, and 3D display preferences (persisted in localStorage)."
+      <PageHeader title={t.pages.settingsTitle} description={t.pages.settingsDesc} />
+
+      <PageVisualBanner
+        imageSrc={heroSmartFarmImg}
+        imageAlt="North Plot Demo Farm sunrise view"
+        badge="Workspace Configuration"
+        title={form.farmName}
+        subtitle={`${form.farmerName} · ${form.farmLocation} · API: ${API_BASE_URL}`}
+        heightClass="min-h-[160px]"
       />
-      <div className="mb-5"><DemoNote>Settings persist locally in your browser. Planned backend API target: {API_BASE_URL}</DemoNote></div>
+
+      <div className="mb-5">
+        <DemoNote>
+          {isBackendSession
+            ? `Profile and threshold settings synchronize with MongoDB (/api/users/profile).`
+            : `Guest mode saves locally in your browser. Planned API URL: ${API_BASE_URL}`}
+        </DemoNote>
+      </div>
+
+      <section className="card card-pad mb-5 flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wider text-ink/55">Authentication Session</p>
+          <p className="mt-1 font-display text-lg font-bold text-ink">
+            {isAuthenticated && authUser ? `${authUser.farmerName} (${authUser.email})` : 'Guest Demo Session (Not Signed In)'}
+          </p>
+          <div className="mt-1.5 flex flex-wrap gap-2">
+            <StatusBadge status={isAuthenticated ? 'good' : 'neutral'}>
+              {isAuthenticated
+                ? authUser?.authProvider === 'google'
+                  ? t.common.googleAccount
+                  : t.common.registeredAccount
+                : t.common.guestDemo}
+            </StatusBadge>
+            {isBackendSession && <StatusBadge status="info">JWT Active</StatusBadge>}
+          </div>
+        </div>
+        {isAuthenticated ? (
+          <button type="button" onClick={logout} className="btn text-xs text-clay">
+            <LogOut size={14} /> {t.common.signOut}
+          </button>
+        ) : (
+          <Link to="/login" className="btn-primary text-xs">
+            <LogIn size={14} /> {t.common.signInGoogle}
+          </Link>
+        )}
+      </section>
 
       <form onSubmit={handleSave} className="grid gap-5 lg:grid-cols-2">
         <section className="card card-pad space-y-4">
@@ -43,7 +112,7 @@ export default function Settings() {
           </div>
           <div>
             <label className="mb-1 block text-xs font-semibold text-ink/70" htmlFor="set-email">Email</label>
-            <input id="set-email" type="email" className="input-field" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+            <input id="set-email" type="email" disabled={isBackendSession} className="input-field disabled:opacity-60" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
           </div>
           <div>
             <label className="mb-1 block text-xs font-semibold text-ink/70" htmlFor="set-lang">Advisory Language</label>
@@ -82,7 +151,7 @@ export default function Settings() {
           {(
             [
               ['criticalMoisture', 'Critical soil moisture drop alerts'],
-              ['diseaseAlerts', 'Simulated leaf disease detection warnings'],
+              ['diseaseAlerts', 'Leaf disease detection warnings'],
               ['edgeOffline', 'Edge AI gateway offline / low-battery alerts'],
               ['dailySummary', 'Daily morning water conservation digest'],
             ] as const
@@ -105,16 +174,7 @@ export default function Settings() {
         </section>
 
         <section className="card card-pad space-y-4">
-          <h2 className="font-display text-lg font-bold">Display & 3D Preferences</h2>
-          <label className="flex items-center justify-between rounded-xl bg-ivory px-3.5 py-2.5 text-sm">
-            <span>Enable interactive Three.js 3D visualizations</span>
-            <input
-              type="checkbox"
-              checked={form.enable3D}
-              onChange={(e) => setForm({ ...form, enable3D: e.target.checked })}
-              className="h-4 w-4 accent-forest"
-            />
-          </label>
+          <h2 className="font-display text-lg font-bold">Thresholds & Display</h2>
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="mb-1 block text-xs font-semibold text-ink/70" htmlFor="set-min">Min Moisture Target (%)</label>
@@ -125,12 +185,26 @@ export default function Settings() {
               <input id="set-max" type="number" min={50} max={90} className="input-field" value={form.moistureMax} onChange={(e) => setForm({ ...form, moistureMax: Number(e.target.value) })} />
             </div>
           </div>
-          <div className="flex flex-wrap justify-end gap-2 pt-2">
-            <button type="button" onClick={handleReset} className="btn text-xs"><RotateCcw size={14} /> Reset Defaults</button>
-            <button type="submit" className="btn-primary text-xs"><Save size={14} /> Save Preferences</button>
+          <div className="flex flex-wrap justify-end gap-2 pt-4">
+            <button type="button" onClick={handleReset} className="btn text-xs"><RotateCcw size={14} /> {t.common.resetDefaults}</button>
+            <button type="submit" className="btn-primary text-xs"><Save size={14} /> {t.common.savePreferences}</button>
           </div>
         </section>
       </form>
+
+      {isBackendSession && authUser?.authProvider !== 'google' && (
+        <form onSubmit={handlePasswordChange} className="card card-pad mt-5">
+          <div className="mb-3 flex items-center gap-2">
+            <KeyRound size={16} className="text-forest" />
+            <h2 className="font-display text-lg font-bold">Change Password (PUT /api/users/change-password)</h2>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <input type="password" required placeholder="Current password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} className="input-field" />
+            <input type="password" required minLength={6} placeholder="New password (min 6 chars)" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} className="input-field" />
+            <button type="submit" className="btn-primary text-xs">Update Password</button>
+          </div>
+        </form>
+      )}
 
       {edgeNode && <div className="mt-5"><EdgeAiCard node={edgeNode} /></div>}
     </>

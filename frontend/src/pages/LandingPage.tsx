@@ -1,4 +1,4 @@
-import { lazy, useState } from 'react'
+import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import {
@@ -19,16 +19,19 @@ import {
   X,
 } from 'lucide-react'
 import logo from '../assets/agrisense-logo.jpg'
-import tomatoCanopy from '../assets/crop-tomato-canopy.svg'
+import heroSmartFarmImg from '../assets/hero-smart-farm.jpg'
+import farmerAdvisoryImg from '../assets/farmer-advisory-tablet.jpg'
+import iotHardwareImg from '../assets/iot-sensor-hardware.jpg'
+import environmentFieldImg from '../assets/environment-weather-field.jpg'
 import { zones } from '../data/mockData'
 import { useAppContext } from '../context/AppContext'
-import FieldMap from '../components/field/FieldMap'
-import SceneWrapper from '../components/three/SceneWrapper'
-
-const DigitalFarm3D = lazy(() => import('../components/three/DigitalFarm3D'))
+import { useT } from '../utils/i18n'
+import type { LanguageCode } from '../types'
+import PhotoFieldTwin from '../components/visuals/PhotoFieldTwin'
+import AuthPanel from '../components/auth/AuthPanel'
 
 const capabilities = [
-  { icon: Map, title: '3D Digital Field Twin', text: 'Inspect crop rows, zone moisture levels, sensor posts, and drip pipelines in real-time simulated 3D.' },
+  { icon: Map, title: 'Digital Field Twin', text: 'Inspect crop rows, zone moisture levels, sensor posts, and drip pipelines on real aerial field views.' },
   { icon: Cpu, title: 'Edge AI Inference', text: 'Runs lightweight crop and irrigation inference locally in 18 ms with 72-hour offline autonomy.' },
   { icon: Droplets, title: 'Precision Irrigation', text: 'Automated and manual demo schedules triggered only when root-zone moisture crosses crop thresholds.' },
   { icon: ScanSearch, title: 'Disease Detection Demo', text: 'Upload or test crop leaf imagery to preview simulated symptom classification and care tips.' },
@@ -40,48 +43,63 @@ const architectureLayers = [
   { layer: '01 · Sensing Layer', title: 'Multi-Depth IoT Field Nodes', desc: 'LoRaWAN soil moisture, temperature, pH, EC, PAR light, and crop canopy camera sensors.' },
   { layer: '02 · Edge AI Layer', title: 'Local Gateway Intelligence', desc: 'AgriEdge-GW01 processes telemetry locally so irrigation decisions work even during cloud outages.' },
   { layer: '03 · Decision Engine', title: 'Explainable Crop & Water Logic', desc: 'Every Irrigate, Hold, or Delay decision surfaces human-readable factor weights and confidence.' },
-  { layer: '04 · SaaS Experience', title: 'Digital Twin & Farmer Portal', desc: 'Interactive 3D plots, What-if simulation, CSV reporting, and multilingual farmer chat.' },
+  { layer: '04 · SaaS Experience', title: 'Digital Twin & Farmer Portal', desc: 'Interactive plot monitoring, What-if simulation, CSV reporting, and multilingual farmer chat.' },
 ]
 
 export default function LandingPage() {
   const navigate = useNavigate()
-  const { settings, updateSettings, pushToast } = useAppContext()
+  const { authUser, isAuthenticated, logout, settings, setLanguage } = useAppContext()
+  const t = useT()
   const [heroZoneId, setHeroZoneId] = useState('z3')
   const [loginOpen, setLoginOpen] = useState(false)
-  const [demoName, setDemoName] = useState(settings.farmerName)
-  const [demoFarm, setDemoFarm] = useState(settings.farmName)
 
   const selectedHeroZone = zones.find((z) => z.id === heroZoneId) ?? zones[0]
 
-  const handleDemoLogin = (e: React.FormEvent) => {
-    e.preventDefault()
-    updateSettings({ farmerName: demoName.trim() || 'Karthik Rajan', farmName: demoFarm.trim() || 'North Plot Demo Farm' })
-    setLoginOpen(false)
-    pushToast('Signed into Demo Farmer Workspace')
-    navigate('/dashboard')
-  }
-
   return (
-    <div className="min-h-screen bg-ivory text-ink">
+    <div className="min-h-screen bg-white text-ink">
       {/* Sticky Navigation */}
-      <header className="sticky top-0 z-40 border-b border-ink/10 bg-ivory/90 backdrop-blur-md">
+      <header className="sticky top-0 z-40 border-b border-ink/10 bg-white/95 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
           <a href="#home" className="flex items-center gap-3">
             <img src={logo} alt="AgriSense-AI" className="h-10 w-auto rounded-lg object-contain" />
           </a>
           <nav className="hidden items-center gap-7 text-sm font-medium text-ink/75 md:flex" aria-label="Landing">
-            <a href="#home" className="hover:text-forest">Home</a>
-            <a href="#platform" className="hover:text-forest">Platform</a>
-            <a href="#technology" className="hover:text-forest">Technology</a>
-            <a href="#features" className="hover:text-forest">Features</a>
-            <a href="#about" className="hover:text-forest">About</a>
+            <a href="#home" className="hover:text-forest">{t.landing.navHome}</a>
+            <a href="#platform" className="hover:text-forest">{t.landing.navPlatform}</a>
+            <a href="#technology" className="hover:text-forest">{t.landing.navTechnology}</a>
+            <a href="#features" className="hover:text-forest">{t.landing.navFeatures}</a>
+            <a href="#about" className="hover:text-forest">{t.landing.navAbout}</a>
           </nav>
-          <div className="flex items-center gap-2.5">
-            <button type="button" onClick={() => setLoginOpen(true)} className="btn py-2 text-xs sm:text-sm">
-              Login
-            </button>
+          <div className="flex items-center gap-2 sm:gap-2.5">
+            <label className="inline-flex items-center gap-1 rounded-xl border border-ink/15 bg-white px-2.5 py-1.5 text-xs font-medium text-ink">
+              <Globe size={13} className="text-forest" />
+              <select
+                aria-label="Language"
+                value={settings.language}
+                onChange={(e) => setLanguage(e.target.value as LanguageCode)}
+                className="bg-transparent text-xs font-medium focus:outline-none"
+              >
+                <option value="en">EN</option>
+                <option value="ta">தமிழ்</option>
+                <option value="hi">हिन्दी</option>
+              </select>
+            </label>
+            {isAuthenticated && authUser ? (
+              <>
+                <span className="hidden rounded-xl bg-sage-light px-3 py-1.5 text-xs font-semibold text-forest sm:inline-block">
+                  {authUser.farmerName} ({authUser.authProvider === 'google' ? 'Google' : 'Account'})
+                </span>
+                <button type="button" onClick={logout} className="btn py-2 text-xs sm:text-sm">
+                  {t.common.signOut}
+                </button>
+              </>
+            ) : (
+              <button type="button" onClick={() => setLoginOpen(true)} className="btn py-2 text-xs sm:text-sm">
+                {t.landing.login}
+              </button>
+            )}
             <Link to="/dashboard" className="btn-primary py-2 text-xs sm:text-sm">
-              Explore Dashboard <ArrowRight size={15} />
+              {t.landing.exploreDashboard} <ArrowRight size={15} />
             </Link>
           </div>
         </div>
@@ -97,59 +115,60 @@ export default function LandingPage() {
             className="lg:col-span-5"
           >
             <span className="inline-flex items-center gap-2 rounded-full border border-forest/15 bg-white px-3.5 py-1.5 text-xs font-semibold text-forest shadow-soft">
-              <span className="h-2 w-2 rounded-full bg-lime" /> IoT–Edge AI Precision Agriculture
+              <span className="h-2 w-2 rounded-full bg-lime" /> {t.landing.badge}
             </span>
             <h1 className="mt-5 font-display text-4xl font-extrabold leading-[1.06] tracking-tight text-forest sm:text-5xl lg:text-6xl">
-              Grow Smarter.
+              {t.landing.heroLine1}
               <br />
-              Farm Better.
+              {t.landing.heroLine2}
               <br />
-              <span className="text-ink">Waste Less.</span>
+              <span className="text-ink">{t.landing.heroLine3}</span>
             </h1>
             <p className="mt-5 max-w-xl text-base leading-relaxed text-ink/70 sm:text-lg">
-              An intelligent agricultural platform combining AI, IoT soil telemetry, and precision irrigation to support sustainable farming for smallholder growers.
+              {t.landing.heroDesc}
             </p>
             <div className="mt-8 flex flex-wrap items-center gap-3">
               <Link to="/dashboard" className="btn-primary px-6 py-3 text-sm">
-                Explore Platform <ArrowRight size={16} />
+                {t.landing.explorePlatform} <ArrowRight size={16} />
               </Link>
               <a href="#technology" className="btn px-6 py-3 text-sm">
-                Discover Technology
+                {t.landing.discoverTech}
               </a>
             </div>
             <div className="mt-8 grid grid-cols-3 gap-4 border-t border-ink/10 pt-6">
               <div>
                 <p className="font-display text-2xl font-bold text-forest">24%</p>
-                <p className="text-xs text-ink/60">Simulated water saved</p>
+                <p className="text-xs text-ink/60">{t.landing.statWaterSaved}</p>
               </div>
               <div>
                 <p className="font-display text-2xl font-bold text-forest">18 ms</p>
-                <p className="text-xs text-ink/60">Edge AI latency</p>
+                <p className="text-xs text-ink/60">{t.landing.statLatency}</p>
               </div>
               <div>
                 <p className="font-display text-2xl font-bold text-forest">72 h</p>
-                <p className="text-xs text-ink/60">Offline autonomy</p>
+                <p className="text-xs text-ink/60">{t.landing.statOffline}</p>
               </div>
             </div>
           </motion.div>
 
-          {/* Immersive 3D Digital Farm Showcase */}
+          {/* Real Smart Farm Photography + Interactive Telemetry Pins */}
           <motion.div
             initial={{ opacity: 0, scale: 0.98 }}
             animate={{ opacity: 1, scale: 1 }}
             transition={{ duration: 0.65, delay: 0.1 }}
             className="relative lg:col-span-7"
           >
-            <SceneWrapper
-              title="Interactive 3D Digital Farm Preview (Demo)"
-              subtitle="Click any zone or drag to orbit · simulated sensor beacons & drip lines"
-              heightClass="h-[360px] sm:h-[440px]"
-              fallback={<FieldMap zones={zones} selectedId={heroZoneId} onSelect={setHeroZoneId} />}
-            >
-              <DigitalFarm3D zones={zones} selectedId={heroZoneId} onSelect={setHeroZoneId} autoRotate />
-            </SceneWrapper>
+            <PhotoFieldTwin
+              zones={zones}
+              selectedId={heroZoneId}
+              onSelect={setHeroZoneId}
+              imageSrc={heroSmartFarmImg}
+              title="Live Smart Farm Overview (Demo Preview)"
+              subtitle="Click any field zone marker to inspect simulated IoT probe readings"
+              allowSchematicToggle={false}
+              heightClass="h-[340px] sm:h-[420px]"
+            />
 
-            {/* Floating telemetry summary bar */}
             <div className="mt-3 grid gap-3 sm:grid-cols-3">
               <div className="card flex items-center gap-3 p-3.5">
                 <span className="rounded-xl bg-sage-light p-2 text-forest"><Radio size={17} /></span>
@@ -177,21 +196,21 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* About Section with Editorial Botanical Composition */}
+      {/* About Section with Real Farmer Photography */}
       <section id="about" className="py-16 lg:py-24">
         <div className="mx-auto grid max-w-7xl items-center gap-12 px-4 sm:px-6 lg:grid-cols-12 lg:px-8">
           <div className="lg:col-span-6">
             <div className="overflow-hidden rounded-3xl border border-ink/10 bg-forest shadow-elevated">
-              <img src={tomatoCanopy} alt="AgriSense-AI healthy tomato canopy illustration" className="h-auto w-full object-cover" />
+              <img src={farmerAdvisoryImg} alt="Farmer inspecting healthy green crop rows with digital tablet" className="h-[360px] w-full object-cover sm:h-[420px]" />
             </div>
           </div>
           <div className="lg:col-span-6">
-            <p className="text-xs font-bold uppercase tracking-[0.16em] text-forest">About AgriSense-AI</p>
+            <p className="text-xs font-bold uppercase tracking-[0.16em] text-forest">{t.landing.aboutLabel}</p>
             <h2 className="mt-3 font-display text-3xl font-bold text-ink sm:text-4xl">
-              Designed for smallholder resilience, from root zone to edge gateway.
+              {t.landing.aboutTitle}
             </h2>
             <p className="mt-4 leading-relaxed text-ink/70">
-              Conventional timer-based irrigation wastes water during humid evenings and leaves sensitive flowering crops under-watered during heat spikes. AgriSense-AI fuses continuous IoT soil sensing with Edge AI decision rules so every drop is justified, explainable, and resilient even when rural internet drops.
+              {t.landing.aboutDesc}
             </p>
             <div className="mt-6 grid gap-4 sm:grid-cols-2">
               <div className="card p-4">
@@ -213,12 +232,12 @@ export default function LandingPage() {
       <section id="platform" className="border-y border-ink/10 bg-white py-16 lg:py-24">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div id="features" className="max-w-2xl">
-            <p className="text-xs font-bold uppercase tracking-[0.16em] text-forest">Platform Capabilities</p>
+            <p className="text-xs font-bold uppercase tracking-[0.16em] text-forest">{t.landing.capabilitiesLabel}</p>
             <h2 className="mt-2 font-display text-3xl font-bold text-ink sm:text-4xl">
-              Fifteen integrated modules built around field clarity.
+              {t.landing.capabilitiesTitle}
             </h2>
             <p className="mt-3 text-ink/65">
-              Navigate seamlessly from 3D digital twin visualization to soil cross-sections, What-if scenario testing, and multilingual farmer guidance.
+              Navigate seamlessly from aerial field monitoring to soil moisture profiles, What-if scenario testing, and multilingual farmer guidance.
             </p>
           </div>
           <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
@@ -233,63 +252,72 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* How the System Works & Four-Layer Architecture */}
+      {/* How the System Works & Four-Layer Architecture + Real Hardware Visual */}
       <section id="technology" className="py-16 lg:py-24">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-wrap items-end justify-between gap-4">
-            <div className="max-w-2xl">
-              <p className="text-xs font-bold uppercase tracking-[0.16em] text-forest">How The Technology Works</p>
-              <h2 className="mt-2 font-display text-3xl font-bold text-ink sm:text-4xl">Four-Layer IoT & Edge AI Architecture</h2>
+          <div className="grid items-center gap-10 lg:grid-cols-12">
+            <div className="lg:col-span-7">
+              <p className="text-xs font-bold uppercase tracking-[0.16em] text-forest">{t.landing.techLabel}</p>
+              <h2 className="mt-2 font-display text-3xl font-bold text-ink sm:text-4xl">{t.landing.techTitle}</h2>
+              <div className="mt-8 grid gap-4 sm:grid-cols-2">
+                {architectureLayers.map((item) => (
+                  <div key={item.layer} className="card p-5">
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-forest/10 px-3 py-1 text-[11px] font-bold text-forest">
+                      <Layers size={12} /> {item.layer}
+                    </span>
+                    <h3 className="mt-3 font-display text-base font-bold">{item.title}</h3>
+                    <p className="mt-1.5 text-xs leading-relaxed text-ink/65">{item.desc}</p>
+                  </div>
+                ))}
+              </div>
             </div>
-            <Link to="/dashboard/soil-monitoring" className="btn text-xs">
-              Inspect 3D Soil Cross-Section <ArrowRight size={14} />
-            </Link>
-          </div>
-          <div className="mt-10 grid gap-5 md:grid-cols-2 lg:grid-cols-4">
-            {architectureLayers.map((item) => (
-              <div key={item.layer} className="card flex flex-col justify-between p-6">
-                <div>
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-forest/10 px-3 py-1 text-[11px] font-bold text-forest">
-                    <Layers size={12} /> {item.layer}
-                  </span>
-                  <h3 className="mt-4 font-display text-lg font-bold">{item.title}</h3>
-                  <p className="mt-2 text-sm text-ink/65">{item.desc}</p>
+            <div className="lg:col-span-5">
+              <div className="overflow-hidden rounded-3xl border border-ink/10 bg-white shadow-elevated">
+                <img src={iotHardwareImg} alt="Solar-powered agricultural IoT soil sensor post in field" className="h-[340px] w-full object-cover" />
+                <div className="p-5">
+                  <p className="text-xs font-bold uppercase tracking-wider text-forest">Field Hardware Node Concept</p>
+                  <p className="mt-1 text-sm text-ink/70">Solar-powered LoRaWAN soil moisture & microclimate telemetry reporting to the local Edge AI gateway.</p>
+                  <Link to="/dashboard/devices" className="btn mt-4 w-full text-xs">
+                    Inspect Device Fleet <ArrowRight size={14} />
+                  </Link>
                 </div>
               </div>
-            ))}
+            </div>
           </div>
         </div>
       </section>
 
-      {/* Sustainability & Project Impact Banner */}
+      {/* Sustainability & Project Impact Banner with Real Field Background */}
       <section className="mx-auto max-w-7xl px-4 pb-16 sm:px-6 lg:px-8 lg:pb-24">
-        <div className="overflow-hidden rounded-3xl bg-forest p-8 text-white shadow-elevated sm:p-12">
-          <div className="grid items-center gap-8 lg:grid-cols-12">
+        <div className="relative overflow-hidden rounded-3xl bg-forest p-8 text-white shadow-elevated sm:p-12">
+          <img src={environmentFieldImg} alt="Sunlit green agricultural field" className="absolute inset-0 h-full w-full object-cover opacity-35" />
+          <div className="absolute inset-0 bg-gradient-to-r from-[#134E2B]/95 via-[#1B6B3A]/85 to-[#1B6B3A]/70" />
+          <div className="relative z-10 grid items-center gap-8 lg:grid-cols-12">
             <div className="lg:col-span-7">
-              <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-lime">
+              <span className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold text-lime backdrop-blur-sm">
                 <Activity size={14} /> Precision Irrigation & Sustainability Impact (Demo Estimates)
               </span>
               <h2 className="mt-4 font-display text-3xl font-bold sm:text-4xl">
-                Cut water waste while protecting yield during sensitive growth stages.
+                {t.landing.impactTitle}
               </h2>
-              <p className="mt-3 max-w-xl text-sm leading-relaxed text-white/80 sm:text-base">
-                Explore the complete interactive farmer dashboard, 3D field visualizations, simulated AI disease detection, and multilingual advisory tools built for this final-year project.
+              <p className="mt-3 max-w-xl text-sm leading-relaxed text-white/85 sm:text-base">
+                Explore the complete interactive farmer dashboard, aerial field monitor, simulated AI disease detection, and multilingual advisory tools built for this final-year project.
               </p>
               <div className="mt-6 flex flex-wrap gap-3">
-                <Link to="/dashboard" className="btn-lime">Open Farmer Dashboard <ArrowRight size={16} /></Link>
-                <Link to="/dashboard/what-if-simulator" className="inline-flex items-center gap-2 rounded-xl border border-white/25 px-5 py-2.5 text-sm font-semibold text-white hover:bg-white/10">
-                  Launch What-if Simulator
+                <Link to="/dashboard" className="btn-lime">{t.landing.openDashboard} <ArrowRight size={16} /></Link>
+                <Link to="/dashboard/what-if-simulator" className="inline-flex items-center gap-2 rounded-xl border border-white/30 bg-white/10 px-5 py-2.5 text-sm font-semibold text-white backdrop-blur-sm hover:bg-white/20">
+                  {t.landing.launchSimulator}
                 </Link>
               </div>
             </div>
             <div className="grid gap-4 sm:grid-cols-2 lg:col-span-5">
-              <div className="rounded-2xl bg-white/10 p-5">
+              <div className="rounded-2xl border border-white/15 bg-white/10 p-5 backdrop-blur-sm">
                 <p className="font-display text-3xl font-extrabold text-lime">3,220 L</p>
-                <p className="mt-1 text-xs text-white/75">Weekly water saved vs. fixed timer baseline (demo)</p>
+                <p className="mt-1 text-xs text-white/80">Weekly water saved vs. fixed timer baseline (demo)</p>
               </div>
-              <div className="rounded-2xl bg-white/10 p-5">
+              <div className="rounded-2xl border border-white/15 bg-white/10 p-5 backdrop-blur-sm">
                 <p className="font-display text-3xl font-extrabold text-lime">3 Languages</p>
-                <p className="mt-1 text-xs text-white/75">English, Tamil, and Hindi farmer advisory</p>
+                <p className="mt-1 text-xs text-white/80">English, Tamil, and Hindi farmer advisory</p>
               </div>
             </div>
           </div>
@@ -297,7 +325,7 @@ export default function LandingPage() {
       </section>
 
       {/* Footer */}
-      <footer className="border-t border-ink/10 bg-[#123C2D] py-12 text-white">
+      <footer className="border-t border-ink/10 bg-[#134E2B] py-12 text-white">
         <div className="mx-auto grid max-w-7xl gap-8 px-4 sm:px-6 md:grid-cols-4 lg:px-8">
           <div className="md:col-span-2">
             <p className="font-display text-xl font-bold text-lime">AgriSense-AI</p>
@@ -309,8 +337,8 @@ export default function LandingPage() {
             <p className="text-xs font-bold uppercase tracking-wider text-white/50">Monitoring</p>
             <ul className="mt-3 space-y-2 text-sm text-white/80">
               <li><Link to="/dashboard" className="hover:text-lime">Dashboard Home</Link></li>
-              <li><Link to="/dashboard/digital-field" className="hover:text-lime">3D Digital Field</Link></li>
-              <li><Link to="/dashboard/soil-monitoring" className="hover:text-lime">Soil Cross-Section</Link></li>
+              <li><Link to="/dashboard/digital-field" className="hover:text-lime">Digital Field</Link></li>
+              <li><Link to="/dashboard/soil-monitoring" className="hover:text-lime">Soil Monitoring</Link></li>
               <li><Link to="/dashboard/disease-detection" className="hover:text-lime">Disease Detection</Link></li>
             </ul>
           </div>
@@ -329,36 +357,28 @@ export default function LandingPage() {
         </div>
       </footer>
 
-      {/* Demo Login Modal */}
+      {/* Account & Google Sign-In Modal */}
       {loginOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/50 p-4 backdrop-blur-sm">
-          <div className="card w-full max-w-md p-6">
+          <div className="card max-h-[92vh] w-full max-w-md overflow-y-auto p-6">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <span className="rounded-lg bg-sage-light p-2 text-forest"><Lock size={16} /></span>
-                <h2 className="font-display text-lg font-bold">Demo Workspace Sign-In</h2>
+                <h2 className="font-display text-lg font-bold">Sign In to AgriSense-AI</h2>
               </div>
               <button type="button" onClick={() => setLoginOpen(false)} className="rounded-lg p-1.5 hover:bg-sage-light" aria-label="Close">
                 <X size={16} />
               </button>
             </div>
-            <p className="mt-2 text-xs text-ink/60">
-              Enter your name and farm label to personalize the local demonstration workspace (saved in browser localStorage).
+            <p className="mt-1 mb-4 text-xs text-ink/60">
+              Continue with Google or sign in / register with your farmer account.
             </p>
-            <form onSubmit={handleDemoLogin} className="mt-4 space-y-4">
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-ink/70" htmlFor="demo-name">Farmer Name</label>
-                <input id="demo-name" className="input-field" value={demoName} onChange={(e) => setDemoName(e.target.value)} required />
-              </div>
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-ink/70" htmlFor="demo-farm">Farm Name</label>
-                <input id="demo-farm" className="input-field" value={demoFarm} onChange={(e) => setDemoFarm(e.target.value)} required />
-              </div>
-              <div className="flex justify-end gap-2 pt-2">
-                <button type="button" onClick={() => setLoginOpen(false)} className="btn">Cancel</button>
-                <button type="submit" className="btn-primary">Enter Dashboard</button>
-              </div>
-            </form>
+            <AuthPanel
+              onSuccess={() => {
+                setLoginOpen(false)
+                navigate('/dashboard')
+              }}
+            />
           </div>
         </div>
       )}

@@ -221,6 +221,21 @@ export interface WaterData {
   efficiencyScore: number
 }
 
+export interface AuthUser {
+  _id?: string
+  farmerName: string
+  email: string
+  role?: string
+  authProvider: 'local' | 'google'
+  avatarUrl?: string
+  farmName: string
+  farmLocation?: string
+  farmAreaHa?: number
+  primaryCrop?: string
+  language?: LanguageCode
+  isDemoSession?: boolean
+}
+
 export interface UserSettings {
   farmerName: string
   role: string

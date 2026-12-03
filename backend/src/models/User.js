@@ -12,7 +12,20 @@ const userSchema = new mongoose.Schema(
       trim: true,
       match: [/^\S+@\S+\.\S+$/, 'Please provide a valid email address'],
     },
-    password: { type: String, required: [true, 'Password is required'], minlength: 6, select: false },
+    password: {
+      type: String,
+      required: [
+        function passwordRequired() {
+          return this.authProvider === 'local';
+        },
+        'Password is required',
+      ],
+      minlength: 6,
+      select: false,
+    },
+    authProvider: { type: String, enum: ['local', 'google'], default: 'local' },
+    googleId: { type: String, default: null, index: true },
+    avatarUrl: { type: String, default: '' },
     role: { type: String, enum: ['farmer', 'agronomist', 'admin'], default: 'farmer' },
     farmName: { type: String, default: 'North Plot Demo Farm', trim: true },
     farmLocation: { type: String, default: 'Coimbatore Region, Tamil Nadu', trim: true },
@@ -33,13 +46,14 @@ const userSchema = new mongoose.Schema(
 );
 
 userSchema.pre('save', async function hashPassword(next) {
-  if (!this.isModified('password')) return next();
+  if (!this.password || !this.isModified('password')) return next();
   const salt = await bcrypt.genSalt(10);
   this.password = await bcrypt.hash(this.password, salt);
   next();
 });
 
 userSchema.methods.comparePassword = function comparePassword(candidate) {
+  if (!this.password) return Promise.resolve(false);
   return bcrypt.compare(candidate, this.password);
 };
 

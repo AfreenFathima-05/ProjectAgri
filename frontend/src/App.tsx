@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
 import AppLayout from './components/layout/AppLayout'
 import LandingPage from './pages/LandingPage'
+import LoginPage from './pages/LoginPage'
 import Dashboard from './pages/Dashboard'
 import DigitalField from './pages/DigitalField'
 import SoilMonitoring from './pages/SoilMonitoring'
@@ -21,6 +22,7 @@ export default function App() {
   return (
     <Routes>
       <Route path="/" element={<LandingPage />} />
+      <Route path="/login" element={<LoginPage />} />
 
       <Route path="/dashboard" element={<AppLayout />}>
         <Route index element={<Dashboard />} />

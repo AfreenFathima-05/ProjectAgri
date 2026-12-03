@@ -8,7 +8,7 @@ const styles: Record<Status, string> = {
   neutral: 'bg-ink/5 text-ink/70',
 }
 export const statusColor: Record<Status, string> = {
-  good: '#1F5A38', warning: '#B7791F', critical: '#B4472F', info: '#0369a1', neutral: '#6b7280',
+  good: '#1B6B3A', warning: '#B7791F', critical: '#B4472F', info: '#0369a1', neutral: '#6b7280',
 }
 
 export default function StatusBadge({ status, children }: { status: Status; children: React.ReactNode }) {

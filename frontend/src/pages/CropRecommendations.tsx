@@ -1,31 +1,16 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Droplets, Sprout, Sun } from 'lucide-react'
+import cropBedsImg from '../assets/crop-variety-harvest.jpg'
+import { getCropRecommendationsApi, type CropRecBackendResult } from '../services/api'
+import { useT } from '../utils/i18n'
 import PageHeader from '../components/ui/PageHeader'
 import DemoNote from '../components/ui/DemoNote'
 import Meter from '../components/ui/Meter'
 import StatusBadge from '../components/ui/StatusBadge'
-
-interface CropRule {
-  name: string
-  idealSoil: string[]
-  phRange: [number, number]
-  moistureRange: [number, number]
-  tempRange: [number, number]
-  sunlightMin: number
-  waterNeed: string
-  sunlightNeed: string
-  note: string
-}
-
-const cropCatalog: CropRule[] = [
-  { name: 'Tomato (Hybrid)', idealSoil: ['Loam', 'Sandy Loam', 'Red Soil'], phRange: [6.0, 6.8], moistureRange: [45, 70], tempRange: [20, 31], sunlightMin: 6, waterNeed: 'Moderate–High (5.2 mm/day)', sunlightNeed: '6–8 hrs direct sun', note: 'Thrives in well-drained loam with steady drip moisture during flowering.' },
-  { name: 'Chilli Pepper', idealSoil: ['Sandy Loam', 'Loam', 'Red Soil'], phRange: [6.0, 7.0], moistureRange: [40, 65], tempRange: [22, 34], sunlightMin: 6, waterNeed: 'Moderate (4.2 mm/day)', sunlightNeed: '6+ hrs full sun', note: 'Handles warm afternoons well; avoid waterlogging around roots.' },
-  { name: 'Okra (Bhindi)', idealSoil: ['Loam', 'Clay Loam', 'Sandy Loam'], phRange: [6.0, 7.5], moistureRange: [40, 70], tempRange: [24, 36], sunlightMin: 6, waterNeed: 'Moderate (4.0 mm/day)', sunlightNeed: '6–8 hrs full sun', note: 'Heat-tolerant warm-season crop suited to loamy soils.' },
-  { name: 'Spinach (Palak)', idealSoil: ['Loam', 'Clay Loam'], phRange: [6.2, 7.2], moistureRange: [55, 80], tempRange: [14, 26], sunlightMin: 4, waterNeed: 'Frequent light pulses', sunlightNeed: '4–6 hrs sun / partial shade', note: 'Prefers cooler temperatures and consistent topsoil moisture.' },
-  { name: 'Groundnut', idealSoil: ['Sandy Loam', 'Red Soil'], phRange: [5.8, 6.8], moistureRange: [35, 60], tempRange: [24, 34], sunlightMin: 6, waterNeed: 'Low–Moderate (3.5 mm/day)', sunlightNeed: '6–8 hrs full sun', note: 'Ideal for light sandy-loam or red soils without crusting.' },
-]
+import PageVisualBanner from '../components/visuals/PageVisualBanner'
 
 export default function CropRecommendations() {
+  const t = useT()
   const [soilType, setSoilType] = useState('Loam')
   const [ph, setPh] = useState(6.5)
   const [moisture, setMoisture] = useState(62)
@@ -33,27 +18,55 @@ export default function CropRecommendations() {
   const [humidity, setHumidity] = useState(70)
   const [sunlight, setSunlight] = useState(7)
 
-  const ranked = useMemo(() => {
-    return cropCatalog
-      .map((crop) => {
-        let score = 40
-        if (crop.idealSoil.includes(soilType)) score += 20
-        if (ph >= crop.phRange[0] && ph <= crop.phRange[1]) score += 15
-        else if (Math.abs(ph - (crop.phRange[0] + crop.phRange[1]) / 2) <= 0.8) score += 7
-        if (moisture >= crop.moistureRange[0] && moisture <= crop.moistureRange[1]) score += 12
-        if (temp >= crop.tempRange[0] && temp <= crop.tempRange[1]) score += 8
-        if (sunlight >= crop.sunlightMin) score += 5
-        if (humidity >= 45 && humidity <= 82) score += 0
-        const clamped = Math.min(98, Math.max(32, score))
-        return { ...crop, score: clamped }
+  const [result, setResult] = useState<CropRecBackendResult | null>(null)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    let active = true
+    const timer = setTimeout(() => {
+      setLoading(true)
+      setError(null)
+      getCropRecommendationsApi({
+        soilType,
+        ph: Number(ph),
+        moisture: Number(moisture),
+        temperature: Number(temp),
+        humidity: Number(humidity),
+        sunlightHours: Number(sunlight),
       })
-      .sort((a, b) => b.score - a.score)
+        .then((res) => {
+          if (active) setResult(res.data)
+        })
+        .catch((err) => {
+          if (active) setError(err instanceof Error ? err.message : 'Unable to fetch recommendations')
+        })
+        .finally(() => {
+          if (active) setLoading(false)
+        })
+    }, 150)
+
+    return () => {
+      active = false
+      clearTimeout(timer)
+    }
   }, [soilType, ph, moisture, temp, humidity, sunlight])
+
+  const ranked = result?.recommendations ?? []
 
   return (
     <>
-      <PageHeader title="Crop Recommendations" description="Rule-based suitability scoring using soil type, pH, moisture, temperature, humidity, and sunlight inputs." />
-      <div className="mb-5"><DemoNote>Recommendations are computed via transparent frontend agronomic rules using mock ranges.</DemoNote></div>
+      <PageHeader title={t.pages.recommendTitle} description={t.pages.recommendDesc} />
+
+      <PageVisualBanner
+        imageSrc={cropBedsImg}
+        imageAlt="Thriving tomato, chilli pepper, and okra vegetable beds"
+        badge="Connected to POST /api/recommendations"
+        title="Match Crops to Soil & Microclimate"
+        subtitle="Adjust your field soil type, pH, moisture, and sun hours below to score crop suitability via the backend."
+      />
+
+      <div className="mb-5"><DemoNote>Recommendations are computed on the backend via transparent rule-based scoring—not a trained ML yield predictor.</DemoNote></div>
 
       <div className="grid gap-5 lg:grid-cols-12">
         <section className="card card-pad space-y-4 lg:col-span-4">
@@ -67,47 +80,49 @@ export default function CropRecommendations() {
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="mb-1 block text-xs font-semibold text-ink/70" htmlFor="rec-ph">Soil pH</label>
-              <input id="rec-ph" type="number" step="0.1" min="4.5" max="8.5" value={ph} onChange={(e) => setPh(Number(e.target.value))} className="input-field" />
+              <input id="rec-ph" type="number" step="0.1" min="0" max="14" value={ph} onChange={(e) => setPh(Number(e.target.value))} className="input-field" />
             </div>
             <div>
               <label className="mb-1 block text-xs font-semibold text-ink/70" htmlFor="rec-moist">Moisture (%)</label>
-              <input id="rec-moist" type="number" min="10" max="95" value={moisture} onChange={(e) => setMoisture(Number(e.target.value))} className="input-field" />
+              <input id="rec-moist" type="number" min="0" max="100" value={moisture} onChange={(e) => setMoisture(Number(e.target.value))} className="input-field" />
             </div>
             <div>
               <label className="mb-1 block text-xs font-semibold text-ink/70" htmlFor="rec-temp">Temperature (°C)</label>
-              <input id="rec-temp" type="number" min="5" max="45" value={temp} onChange={(e) => setTemp(Number(e.target.value))} className="input-field" />
+              <input id="rec-temp" type="number" min="-10" max="60" value={temp} onChange={(e) => setTemp(Number(e.target.value))} className="input-field" />
             </div>
             <div>
               <label className="mb-1 block text-xs font-semibold text-ink/70" htmlFor="rec-rh">Humidity (%)</label>
-              <input id="rec-rh" type="number" min="15" max="95" value={humidity} onChange={(e) => setHumidity(Number(e.target.value))} className="input-field" />
+              <input id="rec-rh" type="number" min="0" max="100" value={humidity} onChange={(e) => setHumidity(Number(e.target.value))} className="input-field" />
             </div>
           </div>
           <div>
             <label className="mb-1 block text-xs font-semibold text-ink/70" htmlFor="rec-sun">Sunlight (hours/day): {sunlight} h</label>
-            <input id="rec-sun" type="range" min="2" max="12" value={sunlight} onChange={(e) => setSunlight(Number(e.target.value))} className="w-full accent-forest" />
+            <input id="rec-sun" type="range" min="1" max="14" value={sunlight} onChange={(e) => setSunlight(Number(e.target.value))} className="w-full accent-forest" />
           </div>
         </section>
 
         <section className="space-y-4 lg:col-span-8">
+          {error && <p className="rounded-xl bg-clay/10 p-3 text-xs font-medium text-clay">{error}</p>}
+          {loading && ranked.length === 0 && <p className="text-xs text-ink/60">Evaluating crops on backend…</p>}
           {ranked.map((crop, idx) => {
-            const badgeStatus = crop.score >= 85 ? 'good' : crop.score >= 65 ? 'info' : 'warning'
+            const badgeStatus = crop.suitabilityScore >= 85 ? 'good' : crop.suitabilityScore >= 65 ? 'info' : 'warning'
             return (
-              <article key={crop.name} className="card card-pad">
+              <article key={crop.cropName} className="card card-pad">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2.5">
                     <span className="rounded-xl bg-sage-light p-2 text-forest"><Sprout size={18} /></span>
                     <div>
-                      <h3 className="font-display text-lg font-bold">{idx === 0 ? `Top Match · ${crop.name}` : crop.name}</h3>
-                      <p className="text-xs text-ink/55">Ideal pH {crop.phRange[0]}–{crop.phRange[1]} · Moisture {crop.moistureRange[0]}–{crop.moistureRange[1]}%</p>
+                      <h3 className="font-display text-lg font-bold">{idx === 0 ? `Top Match · ${crop.cropName}` : crop.cropName}</h3>
+                      <p className="text-xs text-ink/55">Ideal pH {crop.idealRanges.ph[0]}–{crop.idealRanges.ph[1]} · Moisture {crop.idealRanges.moisture[0]}–{crop.idealRanges.moisture[1]}%</p>
                     </div>
                   </div>
-                  <StatusBadge status={badgeStatus}>{crop.score}% Suitability</StatusBadge>
+                  <StatusBadge status={badgeStatus}>{crop.suitabilityScore}% Suitability</StatusBadge>
                 </div>
-                <div className="mt-3"><Meter value={crop.score} status={badgeStatus} label={`${crop.name} suitability`} /></div>
-                <p className="mt-3 text-sm text-ink/75">{crop.note}</p>
+                <div className="mt-3"><Meter value={crop.suitabilityScore} status={badgeStatus} label={`${crop.cropName} suitability`} /></div>
+                <p className="mt-3 text-sm text-ink/75">{crop.explanation}</p>
                 <div className="mt-3 flex flex-wrap gap-4 text-xs text-ink/65">
-                  <span className="inline-flex items-center gap-1.5"><Droplets size={13} className="text-forest" /> Water: {crop.waterNeed}</span>
-                  <span className="inline-flex items-center gap-1.5"><Sun size={13} className="text-amberish" /> Sunlight: {crop.sunlightNeed}</span>
+                  <span className="inline-flex items-center gap-1.5"><Droplets size={13} className="text-forest" /> Water: {crop.waterRequirement}</span>
+                  <span className="inline-flex items-center gap-1.5"><Sun size={13} className="text-amberish" /> Sunlight: {crop.sunlightRequirement}</span>
                 </div>
               </article>
             )
