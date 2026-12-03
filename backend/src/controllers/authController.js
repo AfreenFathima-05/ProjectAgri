@@ -1,0 +1,123 @@
+const jwt = require('jsonwebtoken');
+const User = require('../models/User');
+const { getDBStatus } = require('../config/db');
+const AppError = require('../utils/AppError');
+const asyncHandler = require('../utils/asyncHandler');
+
+function signToken(userId) {
+  const secret = process.env.JWT_SECRET;
+  if (!secret) throw new AppError('JWT_SECRET is not configured on the server.', 500);
+  return jwt.sign({ id: userId }, secret, { expiresIn: process.env.JWT_EXPIRES_IN || '7d' });
+}
+
+function ensureDb(next) {
+  if (!getDBStatus().connected) {
+    next(new AppError('Database is not connected. Configure MONGODB_URI in .env.', 503));
+    return false;
+  }
+  return true;
+}
+
+const register = asyncHandler(async (req, res, next) => {
+  if (!ensureDb(next)) return;
+
+  const { farmerName, email, password, farmName, farmLocation, farmAreaHa, primaryCrop, language } = req.body;
+  const existing = await User.findOne({ email });
+  if (existing) return next(new AppError('Email is already registered.', 409));
+
+  const user = await User.create({
+    farmerName,
+    email,
+    password,
+    farmName,
+    farmLocation,
+    farmAreaHa,
+    primaryCrop,
+    language,
+  });
+
+  const token = signToken(user._id);
+  res.status(201).json({
+    success: true,
+    message: 'User registered successfully.',
+    token,
+    user,
+  });
+});
+
+const login = asyncHandler(async (req, res, next) => {
+  if (!ensureDb(next)) return;
+
+  const { email, password } = req.body;
+  const user = await User.findOne({ email }).select('+password');
+  if (!user || !(await user.comparePassword(password))) {
+    return next(new AppError('Invalid email or password.', 401));
+  }
+
+  const token = signToken(user._id);
+  const safeUser = user.toJSON();
+
+  res.status(200).json({
+    success: true,
+    message: 'Login successful.',
+    token,
+    user: safeUser,
+  });
+});
+
+const getMe = asyncHandler(async (req, res) => {
+  res.status(200).json({
+    success: true,
+    user: req.user,
+  });
+});
+
+const updateMe = asyncHandler(async (req, res) => {
+  const allowedFields = [
+    'farmerName',
+    'farmName',
+    'farmLocation',
+    'farmAreaHa',
+    'primaryCrop',
+    'language',
+    'enable3D',
+    'moistureMin',
+    'moistureMax',
+    'notifications',
+  ];
+
+  const updates = {};
+  for (const key of allowedFields) {
+    if (req.body[key] !== undefined) updates[key] = req.body[key];
+  }
+
+  const updated = await User.findByIdAndUpdate(req.user._id, updates, {
+    new: true,
+    runValidators: true,
+  });
+
+  res.status(200).json({
+    success: true,
+    message: 'Profile updated successfully.',
+    user: updated,
+  });
+});
+
+const changePassword = asyncHandler(async (req, res, next) => {
+  const { currentPassword, newPassword } = req.body;
+  const user = await User.findById(req.user._id).select('+password');
+
+  if (!user || !(await user.comparePassword(currentPassword))) {
+    return next(new AppError('Current password is incorrect.', 401));
+  }
+
+  user.password = newPassword;
+  await user.save();
+
+  res.status(200).json({
+    success: true,
+    message: 'Password updated successfully.',
+  });
+});
+
+module.exports = { register, login, getMe, updateMe, changePassword };
