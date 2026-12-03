@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="800" y2="500" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#123C2D" />
+      <stop offset="55%" stop-color="#173B2F" />
+      <stop offset="100%" stop-color="#22523E" />
+    </linearGradient>
+    <radialGradient id="sun" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(650 90) rotate(130) scale(340)">
+      <stop offset="0%" stop-color="#C5DD83" stop-opacity="0.4" />
+      <stop offset="100%" stop-color="#123C2D" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="leaf1" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#87B86A" />
+      <stop offset="100%" stop-color="#2B6746" />
+    </linearGradient>
+    <linearGradient id="leaf2" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#C5DD83" />
+      <stop offset="100%" stop-color="#4B8B59" />
+    </linearGradient>
+  </defs>
+  <rect width="800" height="500" fill="url(#bg)" />
+  <rect width="800" height="500" fill="url(#sun)" />
+  <path d="M0 410 Q220 355 430 390 T800 365 L800 500 L0 500 Z" fill="#0F3024" />
+  <path d="M0 445 Q280 405 560 440 T800 420 L800 500 L0 500 Z" fill="#0A231A" />
+  <!-- Main stem -->
+  <path d="M390 470 C392 360 405 260 418 110" stroke="#74A85B" stroke-width="10" stroke-linecap="round" />
+  <path d="M398 330 C320 300 250 285 180 265" stroke="#62964D" stroke-width="6" stroke-linecap="round" />
+  <path d="M404 250 C485 215 555 200 630 185" stroke="#62964D" stroke-width="6" stroke-linecap="round" />
+  <path d="M412 175 C340 145 275 135 225 115" stroke="#74A85B" stroke-width="5" stroke-linecap="round" />
+  <!-- Lush leaves -->
+  <path d="M270 295 C200 245 140 265 115 315 C185 338 245 325 270 295 Z" fill="url(#leaf1)" />
+  <path d="M345 315 C280 255 205 235 170 255 C210 315 275 340 345 315 Z" fill="url(#leaf2)" />
+  <path d="M465 235 C530 165 620 155 680 185 C635 245 550 265 465 235 Z" fill="url(#leaf1)" />
+  <path d="M510 215 C575 235 645 265 675 315 C595 315 530 275 510 215 Z" fill="url(#leaf2)" opacity="0.92" />
+  <path d="M375 160 C305 100 225 90 175 120 C225 172 300 188 375 160 Z" fill="url(#leaf2)" />
+  <path d="M420 120 C465 60 540 50 585 85 C535 135 470 145 420 120 Z" fill="url(#leaf1)" />
+  <!-- Tomato fruit cluster -->
+  <circle cx="348" cy="348" r="24" fill="#D95338" />
+  <circle cx="340" cy="340" r="6" fill="#F2947E" opacity="0.7" />
+  <circle cx="382" cy="372" r="19" fill="#C7432B" />
+  <circle cx="376" cy="366" r="5" fill="#F2947E" opacity="0.65" />
+  <circle cx="445" cy="272" r="21" fill="#D95338" />
+  <circle cx="439" cy="265" r="5" fill="#F2947E" opacity="0.7" />
+  <!-- Subtle dew & sensor grid -->
+  <circle cx="245" cy="285" r="3.5" fill="#F7F7EF" opacity="0.75" />
+  <circle cx="565" cy="202" r="4" fill="#F7F7EF" opacity="0.75" />
+  <circle cx="302" cy="135" r="3" fill="#F7F7EF" opacity="0.7" />
+</svg>
